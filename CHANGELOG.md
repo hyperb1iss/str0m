@@ -1,5 +1,6 @@
 # Unreleased
 
+  * Pause and resume a sending media with `DirectApi::set_send_paused` #NNNN
   * Send a PictureID in VP8 packets by default #1251
   * Accept only AEAD cipher suites for OpenSSL DTLS 1.2 #1250
   * Document how to check incoming packet sources with `Rtc::accepts()` #1241

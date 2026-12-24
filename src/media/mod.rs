@@ -147,6 +147,9 @@ pub struct Media {
     /// Outgoing payloads ordered by their send deadlines or media wallclock times.
     to_payload: VecDeque<ToPayload>,
 
+    /// Whether padding and probes are kept off this media's send streams.
+    send_paused: bool,
+
     /// End time of the last telephone event, for the minimum pause between tones.
     /// The payload queue cannot supply this after the event's packets have been sent.
     last_tele_end: Option<Instant>,
@@ -492,6 +495,18 @@ impl Media {
         }
     }
 
+    pub(crate) fn send_paused(&self) -> bool {
+        self.send_paused
+    }
+
+    /// Pausing drops every sample written but not yet packetized.
+    pub(crate) fn set_send_paused(&mut self, paused: bool) {
+        self.send_paused = paused;
+        if paused {
+            self.to_payload.clear();
+        }
+    }
+
     /// Toggle RFC 2198 RED wrapping for outgoing packets. Takes effect on the next payloaded
     /// packet; RED must be available (negotiated or set via DirectAPI) for `true` to wrap.
     /// Returns whether the setting changed.
@@ -748,6 +763,7 @@ impl Default for Media {
             payloaders: HashMap::new(),
             depayloaders: HashMap::new(),
             to_payload: VecDeque::default(),
+            send_paused: false,
             last_tele_end: None,
             need_open_event: true,
             need_changed_event: false,

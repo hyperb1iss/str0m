@@ -418,6 +418,13 @@ impl Session {
                     .find(|m| m.mid() == mid)
                     .is_some_and(|media| Self::probe_pt(media, codecs, Some(pt)).is_some())
         });
+        // A probe that is running when the media pauses would go on with ordinary padding,
+        // which the closure above does not decide about.
+        let iter = iter.map(|mut queue| {
+            let mid = queue.midrid.mid();
+            queue.use_for_padding &= !medias.iter().any(|m| m.mid() == mid && m.send_paused());
+            queue
+        });
 
         let Some(padding_request) = self.pacer.handle_timeout(now, iter) else {
             return;
@@ -442,7 +449,7 @@ impl Session {
     // A regular padding source needs feedback for its actual payload type;
     // the SSRC 0 fallback can use any eligible payload type on this media.
     fn probe_pt(media: &Media, codecs: &CodecConfig, padding_pt: Option<Pt>) -> Option<Pt> {
-        if media.stopped() || !media.direction().is_sending() {
+        if media.stopped() || media.send_paused() || !media.direction().is_sending() {
             return None;
         }
         media
@@ -1541,6 +1548,21 @@ impl Session {
         }
 
         Ok(())
+    }
+
+    /// Stop or restart all RTP on a sending media. Pausing drops what is queued or cached for it.
+    /// Returns `false` if there is no media for `mid`.
+    pub fn set_send_paused(&mut self, mid: Mid, paused: bool) -> bool {
+        let Some(media) = self.media_by_mid_mut(mid) else {
+            return false;
+        };
+        media.set_send_paused(paused);
+        if paused {
+            self.streams.reset_buffers_tx(mid);
+        }
+        // Padding follows active outgoing media, so recompute it at once.
+        self.configure_pacer();
+        true
     }
 
     /// Toggle RFC 2198 RED wrapping on the send side at runtime. No renegotiation: RED availability

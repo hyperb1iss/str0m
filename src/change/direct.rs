@@ -245,6 +245,16 @@ impl<'a> DirectApi<'a> {
         self.rtc.session.remove_media(mid);
     }
 
+    /// Stop or restart all RTP on a sending `Media` without renegotiation.
+    ///
+    /// Pausing drops queued media, the RTX cache and pending resends, and keeps padding and
+    /// bandwidth probes off the media, so nothing is sent on its SSRCs until it is resumed.
+    /// Samples written while paused are not dropped, so the application must stop writing.
+    /// RTCP and ICE continue. Returns `false` if there is no media for `mid`.
+    pub fn set_send_paused(&mut self, mid: Mid, paused: bool) -> bool {
+        self.rtc.session.set_send_paused(mid, paused)
+    }
+
     /// Turn RFC 2198 RED wrapping on or off on the send side at runtime.
     ///
     /// This only decides whether outgoing packets are wrapped in RED right now; it needs no
