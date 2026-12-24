@@ -18,6 +18,8 @@ use crate::poll::Wake;
 pub use sctp_proto::Error as ProtoError;
 use sctp_proto::ReliabilityType;
 
+#[cfg(test)]
+mod rto_test;
 mod snap;
 pub use snap::SctpInitData;
 
