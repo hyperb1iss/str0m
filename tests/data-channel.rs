@@ -1,7 +1,7 @@
 use std::net::Ipv4Addr;
 use std::time::{Duration, Instant};
 
-use netem::NetemConfig;
+use netem::{NetemConfig, Probability, RandomLoss};
 use str0m::channel::{ChannelConfig, ChannelId};
 use str0m::{Event, Input, Output, Rtc, RtcConfig, RtcError};
 
@@ -929,6 +929,49 @@ pub fn channel_config_with_protocol() -> Result<(), RtcError> {
 
     assert_eq!(l_config.protocol, custom_protocol);
     assert_eq!(r_config.protocol, custom_protocol);
+
+    Ok(())
+}
+
+#[test]
+fn lost_message_is_sent_again_within_700_ms() -> Result<(), RtcError> {
+    init_log();
+    init_crypto_default();
+
+    let (mut l, mut r) = connect_l_r();
+    let config = ChannelConfig {
+        negotiated: Some(1),
+        label: "lost".into(),
+        ..Default::default()
+    };
+    let cid = l.direct_api().create_data_channel(config.clone());
+    r.direct_api().create_data_channel(config);
+    let mut run = |lost: bool, message: &[u8], millis: u64| {
+        let loss = if lost {
+            Probability::ONE
+        } else {
+            Probability::ZERO
+        };
+        r.set_netem(NetemConfig::new().loss(RandomLoss::new(loss)));
+        if !message.is_empty() {
+            assert!(l.channel(cid).unwrap().write(true, message)?);
+        }
+        let end = l.last + Duration::from_millis(millis);
+        while l.last < end {
+            progress(&mut l, &mut r)?;
+        }
+        let received = |e: &Event| matches!(e, Event::ChannelData(_));
+        Ok::<_, RtcError>(r.events.iter().filter(|(_, e)| received(e)).count())
+    };
+    assert_eq!(run(false, b"", 2000)?, 0);
+
+    // Nothing follows a lost message, so only the retransmission timer can repair it.
+    // The first one is lost before there is a round trip time, the second one after.
+    assert_eq!(run(true, b"lost", 100)?, 0);
+    assert_eq!(run(false, b"", 600)?, 1);
+    assert_eq!(run(false, b"measured", 2000)?, 2);
+    assert_eq!(run(true, b"lost", 100)?, 2);
+    assert_eq!(run(false, b"", 600)?, 3);
 
     Ok(())
 }

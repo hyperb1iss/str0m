@@ -1,5 +1,6 @@
 # Unreleased
 
+  * Use libwebrtc's SCTP retransmission timeouts #NNNN
   * Pause and resume a sending media with `DirectApi::set_send_paused` #NNNN
   * Advertise DLRR responses in SDP for media we send #NNNN
   * Send a PictureID in VP8 packets by default #1251

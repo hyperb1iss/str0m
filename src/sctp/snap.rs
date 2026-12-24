@@ -24,6 +24,9 @@ pub(super) fn webrtc_transport_config(local_max_message_size: u32) -> Arc<Transp
     let max_receive_buffer_size = max_receive_message_size.max(1024 * 1024);
     Arc::new(
         TransportConfig::default()
+            // The timeouts libwebrtc sets. The defaults are 3 s and 1 s.
+            .with_rto_initial_ms(500)
+            .with_rto_min_ms(400)
             .with_max_init_retransmits(None)
             .with_max_data_retransmits(None)
             .with_max_receive_buffer_size(max_receive_buffer_size)
