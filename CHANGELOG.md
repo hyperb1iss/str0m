@@ -3,6 +3,7 @@
   * Limit resends by the bandwidth estimate, not a share of sent bytes (breaking) #NNNN
   * Send retransmissions ahead of paced media #NNNN
   * Use libwebrtc's SCTP retransmission timeouts #NNNN
+  * Add `RtcConfig::set_bwe_periodic_probing` to turn off probes on a timer #NNNN
   * Pause and resume a sending media with `DirectApi::set_send_paused` #NNNN
   * Advertise DLRR responses in SDP for media we send #NNNN
   * Send a PictureID in VP8 packets by default #1251

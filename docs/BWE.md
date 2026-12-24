@@ -374,6 +374,8 @@ concepts are unified into this single value.
    Initial capacity discovery does not require feedback first. Entering ALR
    alone does not trigger an allocation probe, and periodic ALR probing
    continues even when the estimate has reached the desired bitrate.
+   `RtcConfig::set_bwe_periodic_probing(false)` turns this trigger and
+   stagnant estimate probing off.
 
 4. **Large-Drop Recovery**: After a bitrate drop to 66% or below
    (`BITRATE_DROP_THRESHOLD`), if the drop occurred within 5 seconds
@@ -850,7 +852,8 @@ strings; its periodic ALR behavior is described below.
   2.0`
 - **Status**: Optional feature, must be explicitly enabled by application
 - **str0m behavior**: Enabled when BWE can probe and transport feedback
-  has arrived. The periodic probe target is 2× desired bitrate.
+  has arrived, unless `RtcConfig::set_bwe_periodic_probing(false)` is set.
+  The periodic probe target is 2× desired bitrate.
 
 ### Repeated Initial Probing
 - **API**: `StreamsConfig.enable_repeated_initial_probing = true`

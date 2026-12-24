@@ -71,6 +71,10 @@ impl Bwe {
         }
     }
 
+    pub fn set_periodic_probing(&mut self, enabled: bool) {
+        self.bwe.probe_control.set_periodic_probing(enabled);
+    }
+
     pub fn handle_timeout(&mut self, now: Instant, do_probe: bool) -> Option<ProbeClusterConfig> {
         let result = self.bwe.handle_timeout(self.desired_bitrate, do_probe, now);
         if let Some(estimate) = self.bwe.last_estimate() {
@@ -495,7 +499,9 @@ impl SendSideBandwidthEstimator {
     }
 
     pub fn reset(&mut self, init_bitrate: Bitrate) {
+        let periodic_probing = self.probe_control.periodic_probing();
         *self = Self::new(init_bitrate);
+        self.probe_control.set_periodic_probing(periodic_probing);
     }
 }
 
@@ -582,6 +588,16 @@ impl fmt::Display for BandwidthUsage {
 mod test {
     use super::*;
     use crate::rtp_::TwccPacketId;
+
+    #[test]
+    fn reset_keeps_periodic_probing_off() {
+        let mut bwe = Bwe::new(Bitrate::mbps(1));
+        bwe.set_periodic_probing(false);
+
+        bwe.reset(Bitrate::mbps(2));
+
+        assert!(!bwe.bwe.probe_control.periodic_probing());
+    }
 
     #[test]
     fn rtt_backoff_tracks_sends_during_feedback_silence_and_recovers() {

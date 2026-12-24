@@ -47,6 +47,7 @@ pub struct RtcConfig {
     pub(crate) intervals: RtcpReportIntervals,
     pub(crate) bwe_config: Option<BweConfig>,
     pub(crate) bwe_smoothing: bool,
+    pub(crate) bwe_periodic_probing: bool,
     pub(crate) reordering_size_audio: usize,
     pub(crate) reordering_size_video: usize,
     pub(crate) reordering_timeout_audio: Option<Duration>,
@@ -581,6 +582,35 @@ impl RtcConfig {
         self.bwe_smoothing
     }
 
+    /// Sets whether BWE probes on a timer, without a change of estimate or desired bitrate.
+    ///
+    /// Such probes go out every 5 seconds while the application sends well below the estimate,
+    /// and when the estimate has not moved for 15 seconds while more is desired. They suit an
+    /// application that needs room for its next layer before it can send it, such as an SFU.
+    ///
+    /// Turned off, probes only follow the start, a raised desired bitrate, a rising estimate
+    /// and a large drop. That suits an encoder that follows the estimate up by itself.
+    ///
+    /// Only applies when BWE is enabled with [`Self::enable_bwe()`]. Defaults to true.
+    pub fn set_bwe_periodic_probing(mut self, enabled: bool) -> Self {
+        self.bwe_periodic_probing = enabled;
+        self
+    }
+
+    /// Returns the setting of [`Self::set_bwe_periodic_probing()`].
+    ///
+    /// ```
+    /// # use str0m::Rtc;
+    /// let config = Rtc::builder();
+    ///
+    /// // Defaults to true.
+    /// assert!(config.bwe_periodic_probing());
+    /// assert!(!config.set_bwe_periodic_probing(false).bwe_periodic_probing());
+    /// ```
+    pub fn bwe_periodic_probing(&self) -> bool {
+        self.bwe_periodic_probing
+    }
+
     /// Sets the number of packets held back for reordering audio packets.
     ///
     /// Str0m tries to deliver the frames in order. This number determines how many
@@ -990,6 +1020,7 @@ impl Default for RtcConfig {
             },
             bwe_config: None,
             bwe_smoothing: true,
+            bwe_periodic_probing: true,
             reordering_size_audio: 15,
             reordering_size_video: 30,
             reordering_timeout_audio: Some(Duration::from_secs(1)),

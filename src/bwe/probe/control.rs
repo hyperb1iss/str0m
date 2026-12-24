@@ -57,6 +57,11 @@ pub struct ProbeControl {
     next_timeout: Instant,
     enabled: bool,
 
+    /// Whether to probe on a timer: in ALR, and when the estimate stagnates.
+    ///
+    /// WebRTC: `enable_periodic_alr_probing_`, which defaults to false.
+    periodic_probing: bool,
+
     desired_bitrate: Option<Bitrate>,
     prev_desired: Option<Bitrate>,
 
@@ -101,6 +106,7 @@ impl Default for ProbeControl {
         Self {
             config: Config::default(),
             enabled: false,
+            periodic_probing: true,
             next_timeout: not_happening(),
             desired_bitrate: None,
             prev_desired: None,
@@ -125,6 +131,14 @@ impl Default for ProbeControl {
 impl ProbeControl {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn set_periodic_probing(&mut self, v: bool) {
+        self.periodic_probing = v;
+    }
+
+    pub fn periodic_probing(&self) -> bool {
+        self.periodic_probing
     }
 
     pub fn enable(&mut self, v: bool) {
@@ -249,8 +263,7 @@ impl ProbeControl {
             || self.maybe_exponential(now, desired, estimate)
             || self.maybe_allocation(now, desired, prev_desired, estimate)
             || self.maybe_large_drop(now, desired, estimate)
-            || self.maybe_periodic_alr(now, desired)
-            || self.maybe_stagnant(now, desired, estimate);
+            || self.maybe_periodic(now, desired, estimate);
 
         self.update_estimate_change(now, estimate);
 
@@ -377,6 +390,13 @@ impl ProbeControl {
         }
 
         true
+    }
+
+    fn maybe_periodic(&mut self, now: Instant, desired: Bitrate, estimate: Bitrate) -> bool {
+        if !self.periodic_probing {
+            return false;
+        }
+        self.maybe_periodic_alr(now, desired) || self.maybe_stagnant(now, desired, estimate)
     }
 
     fn maybe_periodic_alr(&mut self, now: Instant, desired: Bitrate) -> bool {
@@ -573,6 +593,10 @@ impl ProbeControl {
                 }
                 return self.scheduled_exponential.unwrap();
             }
+        }
+
+        if !self.periodic_probing {
+            return not_happening();
         }
 
         // ALR periodic probing
@@ -1121,5 +1145,42 @@ mod test {
             probe.is_some(),
             "Should continue periodic probing in ALR even when estimate >= max_bitrate"
         );
+    }
+
+    #[test]
+    fn no_probe_without_a_change_when_periodic_probing_is_off() {
+        let mut pc = ProbeControl::new();
+        pc.set_periodic_probing(false);
+        pc.enable(true);
+        let now = Instant::now();
+
+        pc.set_desired_bitrate(Bitrate::mbps(5));
+        pc.set_estimated_bitrate(Bitrate::mbps(1), BandwidthLimitedCause::DelayBasedLimited);
+
+        // Drain initial probes
+        let _ = pc.handle_timeout(now);
+        let _ = pc.handle_timeout(now);
+
+        // A minute in ALR, then a minute outside it with unmet demand. Setting the same
+        // desired bitrate wakes the controller without a change.
+        pc.set_alr_start_time(now);
+        for second in 1..=60 {
+            pc.set_desired_bitrate(Bitrate::mbps(5));
+            let probe = pc.handle_timeout(now + Duration::from_secs(second));
+            assert!(probe.is_none(), "in ALR after {second} s");
+        }
+        pc.set_alr_stop_time(now + Duration::from_secs(61));
+        for second in 61..=120 {
+            pc.set_desired_bitrate(Bitrate::mbps(5));
+            let probe = pc.handle_timeout(now + Duration::from_secs(second));
+            assert!(probe.is_none(), "outside ALR after {second} s");
+        }
+
+        // Raising the desired bitrate still probes, and schedules nothing after it.
+        pc.set_desired_bitrate(Bitrate::mbps(6));
+        let raised = now + Duration::from_secs(121);
+        assert!(pc.handle_timeout(raised).is_some());
+        assert!(pc.handle_timeout(raised).is_none());
+        assert_eq!(pc.poll_timeout(), not_happening());
     }
 }
