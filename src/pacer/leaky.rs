@@ -298,9 +298,8 @@ impl LeakyBucketPacer {
                     // buffer is stalled, and it requests a key frame if they stay
                     // missing. They still accrue debt, which holds back the media
                     // behind them, but nothing here limits their volume.
-                    // `StreamTx::handle_nack` resends a
-                    // packet at most once per round trip, and the RTX ratio cap
-                    // bounds the total only while `set_rtx_cache` has it on.
+                    // `StreamTx::handle_nack` resends a packet at most once per round
+                    // trip, and the stream's rate limit bounds the total.
                     let drain_debt_time = self.media_debt / self.adjusted_bitrate;
                     // Limit the burst to MAX_BURST_SIZE so high bitrates don't overfill socket
                     // buffers. Below ~12.6 Mbps this is PACING.

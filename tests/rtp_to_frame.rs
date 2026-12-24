@@ -88,7 +88,7 @@ impl VideoTest {
             .direct_api()
             .stream_tx(&ssrc)
             .unwrap()
-            .set_rtx_cache(if rtx { 32 } else { 0 }, Duration::from_secs(3), None);
+            .set_rtx_cache(if rtx { 32 } else { 0 }, Duration::from_secs(3));
         self.receiver
             .direct_api()
             .declare_media(mid, MediaKind::Video);
