@@ -1795,7 +1795,7 @@ dependencies = [
 [[package]]
 name = "sctp-proto"
 version = "0.11.0"
-source = "git+https://github.com/hyperb1iss/sctp-proto?rev=4dfaad51b9f17b16efe0728580f73771dbf0cf98#4dfaad51b9f17b16efe0728580f73771dbf0cf98"
+source = "git+https://github.com/hyperb1iss/sctp-proto?rev=1dc0feacf6c37dbf3588f840a98143c26ccc6dd5#1dc0feacf6c37dbf3588f840a98143c26ccc6dd5"
 dependencies = [
  "bytes",
  "crc",
